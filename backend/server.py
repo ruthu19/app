@@ -61,6 +61,21 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     except InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid authentication credentials")
 
+# Optional auth - returns None if no token
+async def get_current_user_optional(credentials: Optional[HTTPAuthorizationCredentials] = Depends(HTTPBearer(auto_error=False))):
+    if not credentials:
+        return None
+    try:
+        token = credentials.credentials
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id: str = payload.get("sub")
+        username: str = payload.get("username")
+        if user_id is None:
+            return None
+        return {"id": user_id, "username": username}
+    except InvalidTokenError:
+        return None
+
 # Models
 class UserRegister(BaseModel):
     username: str
@@ -80,20 +95,25 @@ class TokenResponse(BaseModel):
 class PostCreate(BaseModel):
     title: str
     content: str
+    image: Optional[str] = None  # Base64 encoded image
 
 class PostUpdate(BaseModel):
     title: Optional[str] = None
     content: Optional[str] = None
+    image: Optional[str] = None
 
 class Post(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
     title: str
     content: str
+    image: Optional[str] = None
     author_id: str
     author_name: str
     created_at: str
     updated_at: str
+    likes: List[str] = []  # List of user IDs who liked
+    likes_count: int = 0
 
 class CommentCreate(BaseModel):
     post_id: str
@@ -157,15 +177,23 @@ async def login(user: UserLogin):
 
 # Post Routes
 @api_router.get("/posts", response_model=List[Post])
-async def get_posts():
+async def get_posts(current_user: Optional[dict] = Depends(get_current_user_optional)):
     posts = await db.posts.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    # Add likes_count to each post
+    for post in posts:
+        if "likes" not in post:
+            post["likes"] = []
+        post["likes_count"] = len(post["likes"])
     return posts
 
 @api_router.get("/posts/{post_id}", response_model=Post)
-async def get_post(post_id: str):
+async def get_post(post_id: str, current_user: Optional[dict] = Depends(get_current_user_optional)):
     post = await db.posts.find_one({"id": post_id}, {"_id": 0})
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
+    if "likes" not in post:
+        post["likes"] = []
+    post["likes_count"] = len(post["likes"])
     return post
 
 @api_router.post("/posts", response_model=Post)
@@ -176,10 +204,13 @@ async def create_post(post: PostCreate, current_user: dict = Depends(get_current
         "id": post_id,
         "title": post.title,
         "content": post.content,
+        "image": post.image,
         "author_id": current_user["id"],
         "author_name": current_user["username"],
         "created_at": now,
-        "updated_at": now
+        "updated_at": now,
+        "likes": [],
+        "likes_count": 0
     }
     await db.posts.insert_one(post_doc)
     return Post(**post_doc)
@@ -198,6 +229,9 @@ async def update_post(post_id: str, post: PostUpdate, current_user: dict = Depen
     
     await db.posts.update_one({"id": post_id}, {"$set": update_data})
     updated_post = await db.posts.find_one({"id": post_id}, {"_id": 0})
+    if "likes" not in updated_post:
+        updated_post["likes"] = []
+    updated_post["likes_count"] = len(updated_post["likes"])
     return Post(**updated_post)
 
 @api_router.delete("/posts/{post_id}")
@@ -212,6 +246,50 @@ async def delete_post(post_id: str, current_user: dict = Depends(get_current_use
     await db.posts.delete_one({"id": post_id})
     await db.comments.delete_many({"post_id": post_id})
     return {"message": "Post deleted successfully"}
+
+# Like Routes
+@api_router.post("/posts/{post_id}/like")
+async def like_post(post_id: str, current_user: dict = Depends(get_current_user)):
+    post = await db.posts.find_one({"id": post_id})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    
+    # Initialize likes if not exists
+    if "likes" not in post:
+        post["likes"] = []
+    
+    # Check if already liked
+    if current_user["id"] in post["likes"]:
+        raise HTTPException(status_code=400, detail="Already liked")
+    
+    # Add like
+    await db.posts.update_one(
+        {"id": post_id},
+        {"$push": {"likes": current_user["id"]}}
+    )
+    
+    updated_post = await db.posts.find_one({"id": post_id}, {"_id": 0})
+    return {"likes_count": len(updated_post["likes"]), "liked": True}
+
+@api_router.delete("/posts/{post_id}/like")
+async def unlike_post(post_id: str, current_user: dict = Depends(get_current_user)):
+    post = await db.posts.find_one({"id": post_id})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    
+    # Check if liked
+    if "likes" not in post or current_user["id"] not in post["likes"]:
+        raise HTTPException(status_code=400, detail="Not liked yet")
+    
+    # Remove like
+    await db.posts.update_one(
+        {"id": post_id},
+        {"$pull": {"likes": current_user["id"]}}
+    )
+    
+    updated_post = await db.posts.find_one({"id": post_id}, {"_id": 0})
+    likes_count = len(updated_post.get("likes", []))
+    return {"likes_count": likes_count, "liked": False}
 
 # Comment Routes
 @api_router.get("/posts/{post_id}/comments", response_model=List[Comment])

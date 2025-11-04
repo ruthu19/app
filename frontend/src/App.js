@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { PenSquare, LogOut, User, MessageSquare, Calendar, Edit, Trash2 } from 'lucide-react';
+import { PenSquare, LogOut, User, MessageSquare, Calendar, Edit, Trash2, Heart, Upload, X, Image as ImageIcon } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -36,8 +36,9 @@ const BlogFeed = () => {
   useEffect(() => {
     const token = localStorage.getItem('token');
     const username = localStorage.getItem('username');
+    const userId = localStorage.getItem('user_id');
     if (token && username) {
-      setUser({ username });
+      setUser({ username, id: userId });
     }
     fetchPosts();
   }, []);
@@ -45,7 +46,7 @@ const BlogFeed = () => {
   const fetchPosts = async () => {
     try {
       setLoading(true);
-      const response = await axios.get(`${API}/posts`);
+      const response = await axios.get(`${API}/posts`, { headers: getAuthHeader() });
       setPosts(response.data);
     } catch (error) {
       toast.error('Failed to fetch posts');
@@ -68,10 +69,11 @@ const BlogFeed = () => {
       localStorage.setItem('username', response.data.username);
       localStorage.setItem('user_id', response.data.user_id);
       
-      setUser({ username: response.data.username });
+      setUser({ username: response.data.username, id: response.data.user_id });
       setShowAuthModal(false);
       setAuthForm({ username: '', email: '', password: '' });
       toast.success(`Successfully ${authMode === 'login' ? 'logged in' : 'registered'}!`);
+      fetchPosts();
     } catch (error) {
       toast.error(error.response?.data?.detail || `${authMode} failed`);
     }
@@ -83,6 +85,44 @@ const BlogFeed = () => {
     localStorage.removeItem('user_id');
     setUser(null);
     toast.success('Logged out successfully');
+    fetchPosts();
+  };
+
+  const handleLike = async (postId, e) => {
+    e.stopPropagation();
+    if (!user) {
+      toast.error('Please login to like posts');
+      return;
+    }
+
+    const post = posts.find(p => p.id === postId);
+    const isLiked = post.likes.includes(user.id);
+
+    // Optimistic update
+    setPosts(posts.map(p => {
+      if (p.id === postId) {
+        return {
+          ...p,
+          likes: isLiked 
+            ? p.likes.filter(id => id !== user.id)
+            : [...p.likes, user.id],
+          likes_count: isLiked ? p.likes_count - 1 : p.likes_count + 1
+        };
+      }
+      return p;
+    }));
+
+    try {
+      if (isLiked) {
+        await axios.delete(`${API}/posts/${postId}/like`, { headers: getAuthHeader() });
+      } else {
+        await axios.post(`${API}/posts/${postId}/like`, {}, { headers: getAuthHeader() });
+      }
+    } catch (error) {
+      // Revert on error
+      fetchPosts();
+      toast.error('Failed to update like');
+    }
   };
 
   const formatDate = (dateStr) => {
@@ -107,14 +147,14 @@ const BlogFeed = () => {
                   <PenSquare className="w-4 h-4 mr-2" />
                   Write
                 </Button>
-                <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 backdrop-blur-sm">
+                <div className="user-badge">
                   <User className="w-4 h-4" />
                   <span className="text-sm font-medium" data-testid="username-display">{user.username}</span>
                 </div>
                 <Button
                   onClick={handleLogout}
                   variant="ghost"
-                  className="text-gray-700 hover:text-gray-900"
+                  className="text-white/90 hover:text-white hover:bg-white/10"
                   data-testid="logout-btn"
                 >
                   <LogOut className="w-4 h-4" />
@@ -151,30 +191,58 @@ const BlogFeed = () => {
           </div>
         ) : (
           <div className="posts-grid">
-            {posts.map((post) => (
-              <Card
-                key={post.id}
-                className="post-card"
-                onClick={() => navigate(`/post/${post.id}`)}
-                data-testid={`post-card-${post.id}`}
-              >
-                <CardHeader>
-                  <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
-                    <User className="w-4 h-4" />
-                    <span data-testid={`post-author-${post.id}`}>{post.author_name}</span>
-                    <span>•</span>
-                    <Calendar className="w-4 h-4" />
-                    <span data-testid={`post-date-${post.id}`}>{formatDate(post.created_at)}</span>
-                  </div>
-                  <CardTitle className="post-title" data-testid={`post-title-${post.id}`}>{post.title}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="post-excerpt" data-testid={`post-content-${post.id}`}>
-                    {post.content.substring(0, 200)}{post.content.length > 200 ? '...' : ''}
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
+            {posts.map((post) => {
+              const isLiked = user && post.likes.includes(user.id);
+              return (
+                <Card
+                  key={post.id}
+                  className="post-card"
+                  data-testid={`post-card-${post.id}`}
+                >
+                  {post.image && (
+                    <div className="post-image-container" onClick={() => navigate(`/post/${post.id}`)}>
+                      <img 
+                        src={post.image} 
+                        alt={post.title} 
+                        className="post-image"
+                        data-testid={`post-image-${post.id}`}
+                      />
+                    </div>
+                  )}
+                  <CardHeader onClick={() => navigate(`/post/${post.id}`)}>
+                    <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
+                      <User className="w-4 h-4" />
+                      <span data-testid={`post-author-${post.id}`}>{post.author_name}</span>
+                      <span>•</span>
+                      <Calendar className="w-4 h-4" />
+                      <span data-testid={`post-date-${post.id}`}>{formatDate(post.created_at)}</span>
+                    </div>
+                    <CardTitle className="post-title" data-testid={`post-title-${post.id}`}>{post.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="post-excerpt" onClick={() => navigate(`/post/${post.id}`)} data-testid={`post-content-${post.id}`}>
+                      {post.content.substring(0, 150)}{post.content.length > 150 ? '...' : ''}
+                    </p>
+                    <div className="flex items-center justify-between mt-4 pt-4 border-t">
+                      <Button
+                        onClick={(e) => handleLike(post.id, e)}
+                        variant="ghost"
+                        size="sm"
+                        className={`like-button ${isLiked ? 'liked' : ''}`}
+                        data-testid={`like-button-${post.id}`}
+                      >
+                        <Heart className={`w-5 h-5 mr-1 ${isLiked ? 'fill-current' : ''}`} />
+                        <span data-testid={`like-count-${post.id}`}>{post.likes_count}</span>
+                      </Button>
+                      <div className="flex items-center text-sm text-gray-500">
+                        <MessageSquare className="w-4 h-4 mr-1" />
+                        <span>Comments</span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
       </div>
@@ -231,7 +299,7 @@ const BlogFeed = () => {
               <button
                 type="button"
                 onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
-                className="text-blue-600 hover:underline"
+                className="text-coral-600 hover:underline font-medium"
                 data-testid="auth-mode-toggle"
               >
                 {authMode === 'login' ? 'Register' : 'Login'}
@@ -261,7 +329,7 @@ const PostDetail = () => {
 
   const fetchPost = async () => {
     try {
-      const response = await axios.get(`${API}/posts/${id}`);
+      const response = await axios.get(`${API}/posts/${id}`, { headers: getAuthHeader() });
       setPost(response.data);
     } catch (error) {
       toast.error('Failed to fetch post');
@@ -322,6 +390,36 @@ const PostDetail = () => {
     }
   };
 
+  const handleLike = async () => {
+    if (!userId) {
+      toast.error('Please login to like posts');
+      return;
+    }
+
+    const isLiked = post.likes.includes(userId);
+
+    // Optimistic update
+    setPost({
+      ...post,
+      likes: isLiked 
+        ? post.likes.filter(id => id !== userId)
+        : [...post.likes, userId],
+      likes_count: isLiked ? post.likes_count - 1 : post.likes_count + 1
+    });
+
+    try {
+      if (isLiked) {
+        await axios.delete(`${API}/posts/${id}/like`, { headers: getAuthHeader() });
+      } else {
+        await axios.post(`${API}/posts/${id}/like`, {}, { headers: getAuthHeader() });
+      }
+    } catch (error) {
+      // Revert on error
+      fetchPost();
+      toast.error('Failed to update like');
+    }
+  };
+
   const formatDate = (dateStr) => {
     const date = new Date(dateStr);
     return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
@@ -337,8 +435,10 @@ const PostDetail = () => {
 
   if (!post) return null;
 
+  const isLiked = userId && post.likes.includes(userId);
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50" data-testid="post-detail">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-orange-50" data-testid="post-detail">
       <nav className="bg-white/80 backdrop-blur-sm border-b sticky top-0 z-10">
         <div className="container mx-auto px-4 py-4 flex justify-between items-center">
           <Button onClick={() => navigate('/')} variant="ghost" data-testid="back-to-home-btn">
@@ -361,17 +461,34 @@ const PostDetail = () => {
 
       <div className="container mx-auto px-4 py-12 max-w-4xl">
         <article className="post-detail-card">
+          {post.image && (
+            <div className="post-detail-image-container">
+              <img src={post.image} alt={post.title} className="post-detail-image" data-testid="post-detail-image" />
+            </div>
+          )}
           <h1 className="post-detail-title" data-testid="post-detail-title">{post.title}</h1>
-          <div className="flex items-center gap-4 text-gray-600 mb-8">
-            <div className="flex items-center gap-2">
-              <User className="w-5 h-5" />
-              <span data-testid="post-detail-author">{post.author_name}</span>
+          <div className="flex items-center justify-between mb-8">
+            <div className="flex items-center gap-4 text-gray-600">
+              <div className="flex items-center gap-2">
+                <User className="w-5 h-5" />
+                <span data-testid="post-detail-author">{post.author_name}</span>
+              </div>
+              <span>•</span>
+              <div className="flex items-center gap-2">
+                <Calendar className="w-5 h-5" />
+                <span data-testid="post-detail-date">{formatDate(post.created_at)}</span>
+              </div>
             </div>
-            <span>•</span>
-            <div className="flex items-center gap-2">
-              <Calendar className="w-5 h-5" />
-              <span data-testid="post-detail-date">{formatDate(post.created_at)}</span>
-            </div>
+            <Button
+              onClick={handleLike}
+              variant="ghost"
+              size="lg"
+              className={`like-button-detail ${isLiked ? 'liked' : ''}`}
+              data-testid="post-detail-like-button"
+            >
+              <Heart className={`w-6 h-6 mr-2 ${isLiked ? 'fill-current' : ''}`} />
+              <span className="text-lg font-semibold" data-testid="post-detail-like-count">{post.likes_count}</span>
+            </Button>
           </div>
           <div className="post-detail-content" data-testid="post-detail-content">
             {post.content}
@@ -448,6 +565,8 @@ const CreatePost = () => {
   const { id } = useParams();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [image, setImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
   const [loading, setLoading] = useState(false);
   const isEdit = !!id;
 
@@ -467,10 +586,35 @@ const CreatePost = () => {
       const response = await axios.get(`${API}/posts/${id}`);
       setTitle(response.data.title);
       setContent(response.data.content);
+      if (response.data.image) {
+        setImage(response.data.image);
+        setImagePreview(response.data.image);
+      }
     } catch (error) {
       toast.error('Failed to fetch post');
       navigate('/');
     }
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error('Image size should be less than 5MB');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImage(reader.result);
+        setImagePreview(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setImage(null);
+    setImagePreview(null);
   };
 
   const handleSubmit = async (e) => {
@@ -480,14 +624,14 @@ const CreatePost = () => {
       if (isEdit) {
         await axios.put(
           `${API}/posts/${id}`,
-          { title, content },
+          { title, content, image },
           { headers: getAuthHeader() }
         );
         toast.success('Post updated!');
       } else {
         const response = await axios.post(
           `${API}/posts`,
-          { title, content },
+          { title, content, image },
           { headers: getAuthHeader() }
         );
         toast.success('Post created!');
@@ -503,7 +647,7 @@ const CreatePost = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50" data-testid="create-post-page">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-orange-50" data-testid="create-post-page">
       <nav className="bg-white/80 backdrop-blur-sm border-b">
         <div className="container mx-auto px-4 py-4">
           <Button onClick={() => navigate('/')} variant="ghost" data-testid="cancel-btn">
@@ -519,6 +663,42 @@ const CreatePost = () => {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Image Upload */}
+              <div>
+                <Label className="text-lg mb-2 block">Cover Image (Optional)</Label>
+                {imagePreview ? (
+                  <div className="relative">
+                    <img src={imagePreview} alt="Preview" className="w-full h-64 object-cover rounded-lg" data-testid="image-preview" />
+                    <Button
+                      type="button"
+                      onClick={handleRemoveImage}
+                      variant="destructive"
+                      size="sm"
+                      className="absolute top-2 right-2"
+                      data-testid="remove-image-btn"
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center hover:border-coral-500 transition-colors">
+                    <input
+                      type="file"
+                      id="image-upload"
+                      accept="image/*"
+                      onChange={handleImageChange}
+                      className="hidden"
+                      data-testid="image-upload-input"
+                    />
+                    <label htmlFor="image-upload" className="cursor-pointer">
+                      <ImageIcon className="w-12 h-12 mx-auto mb-4 text-gray-400" />
+                      <p className="text-gray-600 mb-2">Click to upload cover image</p>
+                      <p className="text-sm text-gray-400">PNG, JPG up to 5MB</p>
+                    </label>
+                  </div>
+                )}
+              </div>
+
               <div>
                 <Label htmlFor="title" className="text-lg">Title</Label>
                 <Input
