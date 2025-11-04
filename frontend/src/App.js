@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { PenSquare, LogOut, User, MessageSquare, Calendar, Edit, Trash2, Heart, Upload, X, Image as ImageIcon } from 'lucide-react';
+import { PenSquare, LogOut, User, MessageSquare, Calendar, Edit, Trash2, Heart, X, Image as ImageIcon, Menu, ShoppingBag } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -132,10 +132,10 @@ const BlogFeed = () => {
 
   return (
     <div className="min-h-screen" data-testid="blog-feed">
-      {/* Hero Header */}
+      {/* Hero Header - Bombon Style */}
       <div className="hero-gradient">
-        <nav className="container mx-auto px-4 py-6 flex justify-between items-center">
-          <h1 className="logo-text" data-testid="app-title">BlogSphere</h1>
+        <nav className="container mx-auto px-6 py-6 flex justify-between items-center relative z-10">
+          <h1 className="logo-text" data-testid="app-title">BLOGSPHERE</h1>
           <div className="flex items-center gap-3">
             {user ? (
               <>
@@ -149,12 +149,12 @@ const BlogFeed = () => {
                 </Button>
                 <div className="user-badge">
                   <User className="w-4 h-4" />
-                  <span className="text-sm font-medium" data-testid="username-display">{user.username}</span>
+                  <span className="text-sm" data-testid="username-display">{user.username}</span>
                 </div>
                 <Button
                   onClick={handleLogout}
                   variant="ghost"
-                  className="text-white/90 hover:text-white hover:bg-white/10"
+                  size="sm"
                   data-testid="logout-btn"
                 >
                   <LogOut className="w-4 h-4" />
@@ -162,32 +162,33 @@ const BlogFeed = () => {
               </>
             ) : (
               <Button onClick={() => setShowAuthModal(true)} className="btn-primary" data-testid="login-register-btn">
-                Login / Register
+                Login
               </Button>
             )}
           </div>
         </nav>
         
-        <div className="container mx-auto px-4 py-20 text-center">
+        <div className="container mx-auto px-6 py-24 text-center relative z-10">
           <h2 className="hero-title" data-testid="hero-title">
-            Stories Worth Reading
+            STORIES THAT MATTER
           </h2>
           <p className="hero-subtitle" data-testid="hero-subtitle">
-            Discover perspectives, insights, and ideas from writers around the world
+            In the land of ideas, creativity holds the crown.
+            <br />Experience the elegance of storytelling in its finest form.
           </p>
         </div>
       </div>
 
       {/* Posts Grid */}
-      <div className="container mx-auto px-4 py-16">
+      <div className="container mx-auto px-6 py-20">
         {loading ? (
           <div className="text-center py-20">
             <div className="loading-spinner" />
           </div>
         ) : posts.length === 0 ? (
           <div className="text-center py-20" data-testid="no-posts-message">
-            <PenSquare className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-            <p className="text-xl text-gray-500">No posts yet. Be the first to write!</p>
+            <PenSquare className="w-16 h-16 mx-auto mb-4 text-gray-400" />
+            <p className="text-xl font-bold text-gray-700">No posts yet. Be the first to write!</p>
           </div>
         ) : (
           <div className="posts-grid">
@@ -210,7 +211,7 @@ const BlogFeed = () => {
                     </div>
                   )}
                   <CardHeader onClick={() => navigate(`/post/${post.id}`)}>
-                    <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
+                    <div className="flex items-center gap-2 text-sm text-gray-600 mb-2 font-medium">
                       <User className="w-4 h-4" />
                       <span data-testid={`post-author-${post.id}`}>{post.author_name}</span>
                       <span>•</span>
@@ -221,9 +222,9 @@ const BlogFeed = () => {
                   </CardHeader>
                   <CardContent>
                     <p className="post-excerpt" onClick={() => navigate(`/post/${post.id}`)} data-testid={`post-content-${post.id}`}>
-                      {post.content.substring(0, 150)}{post.content.length > 150 ? '...' : ''}
+                      {post.content.substring(0, 130)}{post.content.length > 130 ? '...' : ''}
                     </p>
-                    <div className="flex items-center justify-between mt-4 pt-4 border-t">
+                    <div className="flex items-center justify-between mt-6">
                       <Button
                         onClick={(e) => handleLike(post.id, e)}
                         variant="ghost"
@@ -231,12 +232,12 @@ const BlogFeed = () => {
                         className={`like-button ${isLiked ? 'liked' : ''}`}
                         data-testid={`like-button-${post.id}`}
                       >
-                        <Heart className={`w-5 h-5 mr-1 ${isLiked ? 'fill-current' : ''}`} />
-                        <span data-testid={`like-count-${post.id}`}>{post.likes_count}</span>
+                        <Heart className={`w-5 h-5 ${isLiked ? 'fill-current' : ''}`} />
+                        <span className="font-bold" data-testid={`like-count-${post.id}`}>{post.likes_count}</span>
                       </Button>
-                      <div className="flex items-center text-sm text-gray-500">
+                      <div className="flex items-center text-sm font-semibold text-gray-700">
                         <MessageSquare className="w-4 h-4 mr-1" />
-                        <span>Comments</span>
+                        <span>Read More</span>
                       </div>
                     </div>
                   </CardContent>
@@ -251,15 +252,15 @@ const BlogFeed = () => {
       <Dialog open={showAuthModal} onOpenChange={setShowAuthModal}>
         <DialogContent data-testid="auth-modal">
           <DialogHeader>
-            <DialogTitle data-testid="auth-modal-title">{authMode === 'login' ? 'Welcome Back' : 'Join BlogSphere'}</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="text-2xl font-black uppercase" data-testid="auth-modal-title">{authMode === 'login' ? 'Welcome Back' : 'Join Us'}</DialogTitle>
+            <DialogDescription className="text-base">
               {authMode === 'login' ? 'Login to your account' : 'Create your account to start writing'}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAuth} className="space-y-4">
             {authMode === 'register' && (
               <div>
-                <Label htmlFor="username">Username</Label>
+                <Label htmlFor="username" className="font-bold">Username</Label>
                 <Input
                   id="username"
                   value={authForm.username}
@@ -270,7 +271,7 @@ const BlogFeed = () => {
               </div>
             )}
             <div>
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email" className="font-bold">Email</Label>
               <Input
                 id="email"
                 type="email"
@@ -281,7 +282,7 @@ const BlogFeed = () => {
               />
             </div>
             <div>
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password" className="font-bold">Password</Label>
               <Input
                 id="password"
                 type="password"
@@ -299,7 +300,7 @@ const BlogFeed = () => {
               <button
                 type="button"
                 onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
-                className="text-coral-600 hover:underline font-medium"
+                className="font-bold underline"
                 data-testid="auth-mode-toggle"
               >
                 {authMode === 'login' ? 'Register' : 'Login'}
@@ -427,7 +428,7 @@ const PostDetail = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-[#e8e4f0]">
         <div className="loading-spinner" />
       </div>
     );
@@ -438,11 +439,11 @@ const PostDetail = () => {
   const isLiked = userId && post.likes.includes(userId);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-orange-50" data-testid="post-detail">
-      <nav className="bg-white/80 backdrop-blur-sm border-b sticky top-0 z-10">
-        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <Button onClick={() => navigate('/')} variant="ghost" data-testid="back-to-home-btn">
-            ← Back to Home
+    <div className="min-h-screen bg-[#e8e4f0]" data-testid="post-detail">
+      <nav className="bg-white/80 backdrop-blur-sm border-b-3 border-[#1a1a1a] sticky top-0 z-10">
+        <div className="container mx-auto px-6 py-4 flex justify-between items-center">
+          <Button onClick={() => navigate('/')} variant="ghost" className="font-bold" data-testid="back-to-home-btn">
+            ← Back
           </Button>
           {post.author_id === userId && (
             <div className="flex gap-2">
@@ -459,7 +460,7 @@ const PostDetail = () => {
         </div>
       </nav>
 
-      <div className="container mx-auto px-4 py-12 max-w-4xl">
+      <div className="container mx-auto px-6 py-12 max-w-5xl">
         <article className="post-detail-card">
           {post.image && (
             <div className="post-detail-image-container">
@@ -468,8 +469,8 @@ const PostDetail = () => {
           )}
           <h1 className="post-detail-title" data-testid="post-detail-title">{post.title}</h1>
           <div className="flex items-center justify-between mb-8">
-            <div className="flex items-center gap-4 text-gray-600">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center gap-4 text-gray-700">
+              <div className="flex items-center gap-2 font-semibold">
                 <User className="w-5 h-5" />
                 <span data-testid="post-detail-author">{post.author_name}</span>
               </div>
@@ -486,8 +487,8 @@ const PostDetail = () => {
               className={`like-button-detail ${isLiked ? 'liked' : ''}`}
               data-testid="post-detail-like-button"
             >
-              <Heart className={`w-6 h-6 mr-2 ${isLiked ? 'fill-current' : ''}`} />
-              <span className="text-lg font-semibold" data-testid="post-detail-like-count">{post.likes_count}</span>
+              <Heart className={`w-6 h-6 ${isLiked ? 'fill-current' : ''}`} />
+              <span data-testid="post-detail-like-count">{post.likes_count}</span>
             </Button>
           </div>
           <div className="post-detail-content" data-testid="post-detail-content">
@@ -496,9 +497,9 @@ const PostDetail = () => {
         </article>
 
         {/* Comments Section */}
-        <div className="mt-12">
-          <h2 className="text-2xl font-bold mb-6 flex items-center gap-2" data-testid="comments-title">
-            <MessageSquare className="w-6 h-6" />
+        <div className="mt-16">
+          <h2 className="text-3xl font-black mb-8 flex items-center gap-2 uppercase" data-testid="comments-title">
+            <MessageSquare className="w-7 h-7" />
             Comments ({comments.length})
           </h2>
 
@@ -524,15 +525,15 @@ const PostDetail = () => {
 
           <div className="space-y-4">
             {comments.length === 0 ? (
-              <p className="text-center text-gray-500 py-8" data-testid="no-comments-message">No comments yet. Be the first to comment!</p>
+              <p className="text-center text-gray-600 py-8 font-semibold" data-testid="no-comments-message">No comments yet. Be the first to comment!</p>
             ) : (
               comments.map((comment) => (
                 <Card key={comment.id} className="comment-card" data-testid={`comment-${comment.id}`}>
                   <CardContent className="pt-6">
                     <div className="flex justify-between items-start mb-2">
-                      <div className="flex items-center gap-2 text-sm text-gray-600">
+                      <div className="flex items-center gap-2 text-sm text-gray-700 font-semibold">
                         <User className="w-4 h-4" />
-                        <span className="font-medium" data-testid={`comment-author-${comment.id}`}>{comment.author_name}</span>
+                        <span data-testid={`comment-author-${comment.id}`}>{comment.author_name}</span>
                         <span>•</span>
                         <span data-testid={`comment-date-${comment.id}`}>{formatDate(comment.created_at)}</span>
                       </div>
@@ -647,41 +648,42 @@ const CreatePost = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-orange-50" data-testid="create-post-page">
-      <nav className="bg-white/80 backdrop-blur-sm border-b">
-        <div className="container mx-auto px-4 py-4">
-          <Button onClick={() => navigate('/')} variant="ghost" data-testid="cancel-btn">
+    <div className="min-h-screen bg-[#e8e4f0]" data-testid="create-post-page">
+      <nav className="bg-white/80 backdrop-blur-sm border-b-3 border-[#1a1a1a]">
+        <div className="container mx-auto px-6 py-4">
+          <Button onClick={() => navigate('/')} variant="ghost" className="font-bold" data-testid="cancel-btn">
             ← Cancel
           </Button>
         </div>
       </nav>
 
-      <div className="container mx-auto px-4 py-12 max-w-4xl">
+      <div className="container mx-auto px-6 py-12 max-w-5xl">
         <Card className="post-detail-card">
           <CardHeader>
-            <CardTitle className="text-3xl" data-testid="create-post-title">{isEdit ? 'Edit Post' : 'Create New Post'}</CardTitle>
+            <CardTitle className="text-4xl font-black uppercase" data-testid="create-post-title">{isEdit ? 'Edit Post' : 'Create New Post'}</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* Image Upload */}
               <div>
-                <Label className="text-lg mb-2 block">Cover Image (Optional)</Label>
+                <Label className="text-lg font-bold mb-3 block">Cover Image (Optional)</Label>
                 {imagePreview ? (
                   <div className="relative">
-                    <img src={imagePreview} alt="Preview" className="w-full h-64 object-cover rounded-lg" data-testid="image-preview" />
+                    <img src={imagePreview} alt="Preview" className="w-full h-80 object-cover rounded-2xl border-3 border-[#1a1a1a]" data-testid="image-preview" />
                     <Button
                       type="button"
                       onClick={handleRemoveImage}
                       variant="destructive"
                       size="sm"
-                      className="absolute top-2 right-2"
+                      className="absolute top-4 right-4"
                       data-testid="remove-image-btn"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="w-4 h-4 mr-1" />
+                      Remove
                     </Button>
                   </div>
                 ) : (
-                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center hover:border-coral-500 transition-colors">
+                  <div className="border-3 border-dashed border-[#1a1a1a] rounded-2xl p-16 text-center hover:border-[#d0ff57] hover:bg-white transition-all cursor-pointer bg-white/50">
                     <input
                       type="file"
                       id="image-upload"
@@ -691,28 +693,28 @@ const CreatePost = () => {
                       data-testid="image-upload-input"
                     />
                     <label htmlFor="image-upload" className="cursor-pointer">
-                      <ImageIcon className="w-12 h-12 mx-auto mb-4 text-gray-400" />
-                      <p className="text-gray-600 mb-2">Click to upload cover image</p>
-                      <p className="text-sm text-gray-400">PNG, JPG up to 5MB</p>
+                      <ImageIcon className="w-16 h-16 mx-auto mb-4 text-gray-500" />
+                      <p className="text-lg font-bold text-gray-700 mb-2">Upload Cover Image</p>
+                      <p className="text-sm text-gray-500 font-medium">PNG, JPG up to 5MB</p>
                     </label>
                   </div>
                 )}
               </div>
 
               <div>
-                <Label htmlFor="title" className="text-lg">Title</Label>
+                <Label htmlFor="title" className="text-lg font-bold">Title</Label>
                 <Input
                   id="title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Enter your post title..."
                   required
-                  className="text-xl py-6 mt-2"
+                  className="text-xl py-6 mt-2 font-semibold"
                   data-testid="post-title-input"
                 />
               </div>
               <div>
-                <Label htmlFor="content" className="text-lg">Content</Label>
+                <Label htmlFor="content" className="text-lg font-bold">Content</Label>
                 <Textarea
                   id="content"
                   value={content}
